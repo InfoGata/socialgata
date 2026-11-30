@@ -5,7 +5,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import tailwindcss from "@tailwindcss/vite";
 import wasm from "vite-plugin-wasm";
 import { VitePWA } from "vite-plugin-pwa";
-import { buildInfoDefine } from "./build-info";
+import { buildInfoDefine } from "./build-info.ts";
 
 // https://vitejs.dev/config/
 export default defineConfig({
@@ -97,7 +97,7 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
+      "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
   // Unique port per app in ~/projects/webapps; strictPort so a collision fails
