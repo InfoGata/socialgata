@@ -21,3 +21,16 @@ export const hasAuthentication = async () => {
 export const isCorsDisabled = () => {
   return hasExtension() || isElectron() || Capacitor.isNativePlatform();
 }
+const EXTENSION_GITHUB_URL = "https://github.com/InfoGata/infogata-extension";
+const EXTENSION_FIREFOX_ADDON_URL =
+  "https://addons.mozilla.org/en-US/firefox/addon/infogata-extension/";
+
+/**
+ * Where to send users to install the extension: the Mozilla add-ons page on
+ * Firefox (desktop and Android), the GitHub repo everywhere else. Firefox on
+ * iOS ("FxiOS") can't install extensions, so it isn't matched.
+ */
+export const getExtensionInstallUrl = (): string =>
+  typeof navigator !== "undefined" && /Firefox\//.test(navigator.userAgent)
+    ? EXTENSION_FIREFOX_ADDON_URL
+    : EXTENSION_GITHUB_URL;

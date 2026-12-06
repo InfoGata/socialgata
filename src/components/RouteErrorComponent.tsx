@@ -16,7 +16,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { usePlugins } from "@/hooks/usePlugins";
 import { useExtension } from "@/hooks/useExtension";
-import { isCorsDisabled } from "@/utils";
+import { getExtensionInstallUrl, isCorsDisabled } from "@/utils";
 import { siteVisitTransport } from "@/lib/site-visit";
 import {
   PluginErrorCode,
@@ -187,7 +187,7 @@ const RouteErrorComponent: React.FC<ErrorComponentProps> = ({
         )}
         {suggestExtension && (
           <a
-            href="https://github.com/InfoGata/infogata-extension"
+            href={getExtensionInstallUrl()}
             target="_blank"
             rel="noopener noreferrer"
             className={cn(buttonVariants({ variant: "outline" }))}
