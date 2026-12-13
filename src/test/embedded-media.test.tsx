@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { fireEvent, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, within } from "@testing-library/react";
 import { renderWithProviders } from "./renderWithProviders";
 import CommentComponent from "@/components/CommentComponent";
+import ForumPost from "@/components/ForumPost";
 import PostBody from "@/components/PostBody";
 import { FavoritesContext } from "@/sync/FavoritesContext";
 import type { FavoritesContextValue } from "@/sync/useFavoritesContext";
@@ -193,5 +194,145 @@ describe("CommentComponent bodies", () => {
       selector: "a",
     })) as HTMLAnchorElement;
     expect(link.getAttribute("href")).toBe(`/plugins/${PLUGIN_ID}/user/nasa`);
+  });
+});
+
+describe("embedded videos in bodies", () => {
+  const PLAYER_PAGE =
+    "https://reddit.com/link/19u1txkqihnhg/video/ljd2bxhs5a7i1/player";
+  const HLS = "https://v.redd.it/ljd2bxhs5a7i1/HLSPlaylist.m3u8";
+  // Plain files, so the player sets `src` without needing hls.js in jsdom.
+  const MP4 = "https://example.com/clip.mp4";
+  const BACKUP = "https://example.com/backup.mp4";
+
+  const videoBody = ({ src = MP4, attrs = "", label = PLAYER_PAGE } = {}) =>
+    `<div class="md"><p>Found on twitter <a href="${PLAYER_PAGE}" ` +
+    `data-sg-media="video" data-sg-src="${src}" ${attrs}>${label}</a></p></div>`;
+
+  /** Captures the observers so a test can decide when the box is in view. */
+  const stubObserver = () => {
+    const callbacks: IntersectionObserverCallback[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          callbacks.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    return () =>
+      act(() => {
+        callbacks.forEach((callback) =>
+          callback(
+            [{ isIntersecting: true } as IntersectionObserverEntry],
+            {} as IntersectionObserver,
+          ),
+        );
+      });
+  };
+
+  beforeEach(() => {
+    // jsdom has no media stack; the player calls this as it tears down.
+    vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    // Unmount first: the teardown is what needs the stub.
+    cleanup();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  const box = (scope: Scope) => scope.findByTestId("embedded-video");
+  const player = (el: HTMLElement) => el.querySelector("video");
+
+  it("mounts the player only once the box nears the viewport", async () => {
+    const scrollIntoView = stubObserver();
+    const el = await box(renderComment(videoBody()));
+    expect(player(el)).toBeNull();
+
+    scrollIntoView();
+    expect(player(el)?.getAttribute("src")).toBe(MP4);
+    expect(player(el)?.hasAttribute("controls")).toBe(true);
+    expect(player(el)?.autoplay).toBe(false);
+  });
+
+  it("keeps the prose and drops the bare url the player stands in for", async () => {
+    const scope = renderComment(videoBody({ src: HLS }));
+    const el = await box(scope);
+    expect(el.closest("p")?.textContent).toContain("Found on twitter");
+    expect(scope.queryByText(PLAYER_PAGE)).toBeNull();
+  });
+
+  it("keeps a label the author wrote, as a link under the player", async () => {
+    const scope = renderComment(videoBody({ label: "my <em>best</em> run" }));
+    await box(scope);
+    const caption = scope.getByText("my best run", { selector: "a" });
+    expect(caption.getAttribute("href")).toBe(PLAYER_PAGE);
+  });
+
+  it("sizes the box from the video's dimensions, under the height cap", async () => {
+    const sized = await box(
+      renderComment(
+        videoBody({ attrs: 'data-sg-width="1080" data-sg-height="1920"' }),
+      ),
+    );
+    expect(sized.style.height).toBe("400px");
+    expect(sized.style.width).toBe("225px");
+  });
+
+  it("holds a fixed box when the dimensions are unknown", async () => {
+    const el = await box(renderComment(videoBody()));
+    expect(el.style.height).toBe("300px");
+  });
+
+  it("tries the fallback, then links to the page rather than the file", async () => {
+    const scrollIntoView = stubObserver();
+    const el = await box(
+      renderComment(videoBody({ attrs: `data-sg-fallback="${BACKUP}"` })),
+    );
+    scrollIntoView();
+
+    fireEvent.error(player(el)!);
+    expect(player(el)?.getAttribute("src")).toBe(BACKUP);
+
+    fireEvent.error(player(el)!);
+    expect(player(el)).toBeNull();
+    expect(el.querySelector("a")?.getAttribute("href")).toBe(PLAYER_PAGE);
+  });
+
+  it("leaves a marked anchor as a link when its source isn't http", async () => {
+    const scope = renderComment(videoBody({ src: "data:video/mp4,x" }));
+    await scope.findByText(PLAYER_PAGE, { selector: "a" });
+    expect(scope.queryByTestId("embedded-video")).toBeNull();
+  });
+
+  const renderPost = (body: string, showFullPost: boolean) => {
+    const post: Post = {
+      apiId: "p1",
+      title: "A post",
+      pluginId: PLUGIN_ID,
+      body,
+    };
+    const { container } = renderWithProviders(
+      <FavoritesContext.Provider value={favoritesValue}>
+        <ForumPost post={post} showFullPost={showFullPost} />
+      </FavoritesContext.Provider>,
+    );
+    return within(container);
+  };
+
+  it("embeds video and expandable images in a full forum post", async () => {
+    await box(renderPost(videoBody(), true));
+    const scope = renderPost(redditImageBody, true);
+    await scope.findByRole("button", { name: "Expand image" });
+  });
+
+  it("keeps the feed teaser to text", async () => {
+    const scope = renderPost(videoBody(), false);
+    await scope.findByText(PLAYER_PAGE);
+    expect(scope.queryByTestId("embedded-video")).toBeNull();
   });
 });

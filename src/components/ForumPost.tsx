@@ -11,6 +11,7 @@ import DOMPurify from "dompurify";
 import ExpandedMedia from "./ExpandedMedia";
 import { FavoriteButton } from "./FavoriteButton";
 import { getVideoEmbed } from "@/lib/embeds";
+import { createPostBodyParseOptions } from "@/lib/post-body-links";
 import { getPostDomain } from "@/lib/post-domain";
 import { usePlugins } from "@/hooks/usePlugins";
 import { FullThreadLink } from "./CommentPermalink";
@@ -37,6 +38,10 @@ const ForumPost: React.FC<Props> = ({ post, instanceId, showFullPost = false }) 
   const isEmbed = !!getVideoEmbed(post.url);
   const numberFormatter = Intl.NumberFormat("en", { notation: "compact" });
   const sanitizer = DOMPurify.sanitize;
+  const bodyParseOptions = React.useMemo(
+    () => createPostBodyParseOptions(post.pluginId || ""),
+    [post.pluginId],
+  );
   const hasThumbnail =
     !!post.thumbnailUrl || !!post.images?.length || isEmbed || (post.url && imageRegex.test(post.url));
   const isExternal = post.url && !post.url.startsWith('/');
@@ -227,7 +232,7 @@ const ForumPost: React.FC<Props> = ({ post, instanceId, showFullPost = false }) 
           {post.body &&
             (showFullPost ? (
               <div className="md-body text-sm text-foreground/90 leading-relaxed mb-2">
-                {parse(sanitizer(post.body))}
+                {parse(sanitizer(post.body), bodyParseOptions)}
               </div>
             ) : (
               // An inline image in a two-line teaser would swallow the clamp,

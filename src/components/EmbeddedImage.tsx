@@ -1,6 +1,7 @@
 import { ExternalLinkIcon } from "lucide-react";
 import type { DOMNode } from "html-react-parser";
 import React from "react";
+import EmbeddedVideo from "./EmbeddedVideo";
 
 type Props = {
   src: string;
@@ -164,15 +165,58 @@ const isInlineGlyph = (attribs: Record<string, string>) =>
   (attribs.class || "").split(/\s+/).includes("emoji") ||
   (toInt(attribs.width) ?? Infinity) <= 48;
 
+/** Flattens a node's text; an anchor's label can be nested in `<em>` and such. */
+const textOf = (node: DOMNode): string => {
+  if (node.type === "text") return (node as unknown as { data: string }).data;
+  const children = (node as { children?: unknown }).children;
+  return Array.isArray(children)
+    ? (children as DOMNode[]).map(textOf).join("")
+    : "";
+};
+
 /**
- * Parse-options hook that upgrades an `<img>` in body html to {@link EmbeddedImage}.
- * Shared by every body surface, so any plugin emitting inline images gets the
- * same size cap, lazy loading and click-to-expand.
+ * A plugin marks a video as `<a data-sg-media="video" data-sg-src="...">`
+ * around the page it came from. An anchor rather than a `<video>` so that
+ * anything not looking for the marker still shows a working link.
+ */
+const replaceVideoAnchor = (
+  domNode: DOMNode,
+): React.ReactElement | undefined => {
+  if (domNode.type !== "tag" || domNode.name !== "a") return undefined;
+  const attribs = domNode.attribs || {};
+  if (attribs["data-sg-media"] !== "video") return undefined;
+
+  const link = httpOnly(attribs.href);
+  const src = httpOnly(attribs["data-sg-src"]);
+  if (!link || !src) return undefined;
+  const fallback = httpOnly(attribs["data-sg-fallback"]);
+  const label = textOf(domNode).trim();
+
+  return (
+    <EmbeddedVideo
+      sources={fallback ? [src, fallback] : [src]}
+      link={link}
+      // A bare url says nothing the player doesn't.
+      caption={HTTP_URL.test(label) ? undefined : label || undefined}
+      width={toInt(attribs["data-sg-width"])}
+      height={toInt(attribs["data-sg-height"])}
+    />
+  );
+};
+
+/**
+ * Parse-options hook that upgrades an `<img>` in body html to
+ * {@link EmbeddedImage}, and an anchor marked as a video to
+ * {@link EmbeddedVideo}. Shared by every body surface, so any plugin emitting
+ * inline media gets the same size cap, lazy loading and click-to-expand.
  */
 // eslint-disable-next-line react-refresh/only-export-components
 export const replaceEmbeddedMedia = (
   domNode: DOMNode,
 ): React.ReactElement | undefined => {
+  const video = replaceVideoAnchor(domNode);
+  if (video) return video;
+
   if (domNode.type !== "tag" || domNode.name !== "img") return undefined;
 
   const attribs = domNode.attribs || {};

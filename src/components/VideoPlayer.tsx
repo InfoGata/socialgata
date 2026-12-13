@@ -6,6 +6,8 @@ type Props = {
   /** Ordered best-first; each is tried in turn until one plays. */
   sources: VideoSource[];
   poster?: string;
+  /** Page to offer when nothing plays; defaults to the best source itself. */
+  fallbackLink?: string;
   className?: string;
 };
 
@@ -28,7 +30,7 @@ const isHlsSource = (source: VideoSource) =>
  * `Hls.isSupported()` (i.e. MSE) is the reliable signal, and the browsers where
  * it's false — iOS Safari — are exactly the ones with real native HLS.
  */
-const VideoPlayer: React.FC<Props> = ({ sources, poster, className }) => {
+const VideoPlayer: React.FC<Props> = ({ sources, poster, fallbackLink, className }) => {
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [sourceIndex, setSourceIndex] = React.useState(0);
 
@@ -99,7 +101,7 @@ const VideoPlayer: React.FC<Props> = ({ sources, poster, className }) => {
 
   if (!source) {
     // Every source failed; hand the user the url rather than a dead player.
-    const original = sources[0]?.source;
+    const original = fallbackLink ?? sources[0]?.source;
     return original ? (
       <a
         href={original}
