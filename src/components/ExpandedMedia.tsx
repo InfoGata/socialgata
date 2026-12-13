@@ -72,11 +72,16 @@ const ExpandedMedia: React.FC<Props> = ({ url, isVideo, videoSources, images, al
     );
   }
 
+  const embed = getVideoEmbed(url);
+
   // The video centres itself inside a full-width box rather than the box
   // shrinking to fit it: the collapse button is absolute against this box, and
   // a shrunken one would carry the button inward with it, away from the corner
   // a gallery puts it in.
-  if (sources) {
+  //
+  // Redgifs goes to its own player below instead: the file a plugin has for one
+  // is Reddit's copy, which is silent.
+  if (sources && embed?.provider !== "redgifs") {
     return (
       <div className="relative">
         <VideoPlayer
@@ -91,7 +96,6 @@ const ExpandedMedia: React.FC<Props> = ({ url, isVideo, videoSources, images, al
 
   // After `sources`, so a plugin that has the video file itself still gets
   // the native player.
-  const embed = getVideoEmbed(url);
   if (embed) {
     return (
       <div className="relative">

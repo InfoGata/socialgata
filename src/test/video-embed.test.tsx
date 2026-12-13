@@ -159,3 +159,37 @@ describe("Streamable embeds", () => {
     expect(within(tile).queryByRole("img")).toBeNull();
   });
 });
+
+describe("Twitch and Vimeo embeds", () => {
+  it.each([
+    ["https://www.twitch.tv/somechannel", "https://player.twitch.tv"],
+    ["https://clips.twitch.tv/SomeClipSlug", "https://clips.twitch.tv"],
+    ["https://vimeo.com/76979871", "https://player.vimeo.com"],
+  ])("plays %s in place, from a plain tile when there is no preview", async (url, origin) => {
+    const scope = renderPost({ url, thumbnailUrl: undefined });
+    const tile = await scope.findByRole("button", { name: "video thumbnail" });
+    expect(within(tile).queryByRole("img")).toBeNull();
+
+    fireEvent.click(tile);
+    expect(new URL(iframe(scope.container)!.getAttribute("src")!).origin).toBe(origin);
+  });
+});
+
+describe("Redgifs embeds", () => {
+  it("uses Redgifs' player over the silent copy Reddit supplies", async () => {
+    const scope = renderPost(
+      {
+        url: "https://www.redgifs.com/watch/someclip",
+        isVideo: true,
+        videoSources: [{ source: "https://v.redd.it/x/DASH_720.mp4" }],
+      },
+      { showFullPost: true },
+    );
+    await scope.findByRole("button", { name: "Collapse media" });
+
+    expect(scope.container.querySelector("video")).toBeNull();
+    expect(iframe(scope.container)!.getAttribute("src")).toBe(
+      "https://www.redgifs.com/ifr/someclip",
+    );
+  });
+});

@@ -62,23 +62,24 @@ const ImageThumbnail: React.FC<ImageThumbnailProps> = (props) => {
 
   // A video's url points at a player page, not a file, so it must expand
   // in place rather than fall through to the open-in-new-tab branch below.
-  // A YouTube or Streamable link plays in place too, rather than sending the
-  // reader off to that site. Both serve a preview from the video's id, so it
-  // gets one even when the plugin had none. Without somewhere to expand into,
-  // it stays a link.
+  // A link to a site whose player can be embedded plays in place too, rather
+  // than sending the reader off to that site. Some serve a preview from the
+  // video's id, so it gets one even when the plugin had none. Without somewhere
+  // to expand into, it stays a link.
   const embed = toggleExpand ? getVideoEmbed(url) : undefined;
   if (isVideo || embed) {
     const src = thumbnailUrl ?? (embed ? videoEmbedThumbnail(embed) : url);
-    if (!src) return <MessageSquareIcon className="w-full h-full p-2" />;
+    if (!src && !embed) return <MessageSquareIcon className="w-full h-full p-2" />;
     return (
-      <button onClick={toggleExpand} className="relative cursor-pointer block w-full h-full rounded-md bg-muted">
-        {brokenSrc !== src ? (
+      <button onClick={toggleExpand} className="relative cursor-pointer block w-full h-full min-h-16 rounded-md bg-muted">
+        {src && brokenSrc !== src ? (
           <img
             alt="video thumbnail"
             loading="lazy"
             src={src}
-            // A guessed preview can be missing (an old Streamable video); the
-            // play button on a plain tile beats a broken image.
+            // A guessed preview can be missing (an old Streamable video), and
+            // some sites have none to guess; the play button on a plain tile
+            // beats a broken image.
             onError={() => setBrokenSrc(src)}
             className="rounded-md w-full h-full object-cover"
           />

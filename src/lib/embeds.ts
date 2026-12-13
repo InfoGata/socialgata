@@ -20,6 +20,17 @@ const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 // Path forms that carry the id as their second segment.
 const ID_PATHS = new Set(["shorts", "embed", "live", "v"]);
 
+/** The http(s) url in `url`, if it is one. */
+function parseHttpUrl(url?: string): URL | undefined {
+  if (!url) return undefined;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Accepts `90`, `90s` and `1h2m3s`. */
 function parseStart(value: string | null): number | undefined {
   if (!value) return undefined;
@@ -37,14 +48,8 @@ function parseStart(value: string | null): number | undefined {
  * having to report the embed itself.
  */
 export function getYouTubeEmbed(url?: string): YouTubeEmbed | undefined {
-  if (!url) return undefined;
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return undefined;
-  }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return undefined;
+  const parsed = parseHttpUrl(url);
+  if (!parsed) return undefined;
 
   const host = parsed.hostname.toLowerCase();
   const segments = parsed.pathname.split("/").filter(Boolean);
@@ -113,14 +118,8 @@ const STREAMABLE_PAGES = new Set([
 
 /** The Streamable video a link points at, if it is one; see {@link getYouTubeEmbed}. */
 export function getStreamableEmbed(url?: string): StreamableEmbed | undefined {
-  if (!url) return undefined;
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return undefined;
-  }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return undefined;
+  const parsed = parseHttpUrl(url);
+  if (!parsed) return undefined;
   if (!STREAMABLE_HOSTS.has(parsed.hostname.toLowerCase())) return undefined;
 
   const segments = parsed.pathname.split("/").filter(Boolean);
@@ -145,25 +144,214 @@ export function streamableThumbnail(id: string): string {
   return `https://cdn-cf-east.streamable.com/image/${id}.jpg`;
 }
 
+export type TwitchEmbed = {
+  /** A live channel, a past broadcast or a clip; each has its own player url. */
+  kind: "channel" | "video" | "clip";
+  id: string;
+  /** Seconds into a past broadcast, from a `t=` on the link. */
+  start?: number;
+};
+
+const TWITCH_HOSTS = new Set(["twitch.tv", "www.twitch.tv", "m.twitch.tv"]);
+const TWITCH_CHANNEL = /^[a-z0-9_]{3,25}$/i;
+const TWITCH_CLIP = /^[A-Za-z0-9_-]{5,}$/;
+
+// Site pages that would otherwise pass for a channel name.
+const TWITCH_PAGES = new Set([
+  "about",
+  "directory",
+  "downloads",
+  "drops",
+  "following",
+  "friends",
+  "inventory",
+  "jobs",
+  "login",
+  "logout",
+  "messages",
+  "moderator",
+  "payments",
+  "popout",
+  "prime",
+  "search",
+  "settings",
+  "signup",
+  "store",
+  "subscriptions",
+  "team",
+  "turbo",
+  "videos",
+  "wallet",
+]);
+
+/** The Twitch stream, broadcast or clip a link points at; see {@link getYouTubeEmbed}. */
+export function getTwitchEmbed(url?: string): TwitchEmbed | undefined {
+  const parsed = parseHttpUrl(url);
+  if (!parsed) return undefined;
+  const host = parsed.hostname.toLowerCase();
+  const segments = parsed.pathname.split("/").filter(Boolean);
+
+  const clip = (id?: string): TwitchEmbed | undefined =>
+    id && TWITCH_CLIP.test(id) ? { kind: "clip", id } : undefined;
+
+  if (host === "clips.twitch.tv") {
+    if (segments[0] === "embed") return clip(parsed.searchParams.get("clip") ?? undefined);
+    // Some links carry the channel too: clips.twitch.tv/<channel>/clip/<slug>.
+    return clip(segments[1] === "clip" ? segments[2] : segments[0]);
+  }
+  if (!TWITCH_HOSTS.has(host)) return undefined;
+
+  if (segments[1] === "clip") return clip(segments[2]);
+
+  // /videos/<id>, and /<channel>/video/<id> or the older /<channel>/v/<id>.
+  const videoId =
+    segments[0] === "videos"
+      ? segments[1]
+      : segments[1] === "video" || segments[1] === "v"
+      ? segments[2]
+      : undefined;
+  if (videoId) {
+    if (!/^\d+$/.test(videoId)) return undefined;
+    const start = parseStart(parsed.searchParams.get("t"));
+    return { kind: "video", id: videoId, ...(start ? { start } : {}) };
+  }
+
+  const channel = segments[0]?.toLowerCase();
+  if (segments.length !== 1 || !TWITCH_CHANNEL.test(channel) || TWITCH_PAGES.has(channel)) {
+    return undefined;
+  }
+  return { kind: "channel", id: channel };
+}
+
+/**
+ * Twitch only lets its player be framed by the host named in `parent`, and
+ * there is none to name when the packaged desktop app runs from file://.
+ */
+const canEmbedTwitch = () => !!window.location.hostname;
+
+export function twitchEmbedSrc(embed: TwitchEmbed, options: { autoplay?: boolean } = {}): string {
+  const params = new URLSearchParams({
+    parent: window.location.hostname,
+    // Sent either way: the player starts itself unless told not to.
+    autoplay: String(!!options.autoplay),
+  });
+  if (embed.kind === "clip") {
+    params.set("clip", embed.id);
+    return `https://clips.twitch.tv/embed?${params}`;
+  }
+  if (embed.kind === "video") {
+    params.set("video", `v${embed.id}`);
+    if (embed.start) params.set("time", `${embed.start}s`);
+  } else {
+    params.set("channel", embed.id);
+  }
+  return `https://player.twitch.tv/?${params}`;
+}
+
+export type VimeoEmbed = {
+  id: string;
+  /** The key an unlisted video's link carries; it won't play without it. */
+  hash?: string;
+  /** Seconds into the video, from a `#t=` on the link. */
+  start?: number;
+};
+
+const VIMEO_HOSTS = new Set(["vimeo.com", "www.vimeo.com", "player.vimeo.com"]);
+
+// The forms a video's link takes: /<id>, /video/<id>, /channels/<name>/<id>,
+// /groups/<name>/videos/<id>, /album/<id>/video/<id> and /showcase/<id>/video/<id>.
+// An unlisted video's has its hash after the id.
+const VIMEO_PATH =
+  /^\/(?:video\/|channels\/[^/]+\/|groups\/[^/]+\/videos\/|(?:album|showcase)\/\d+\/video\/)?(\d+)(?:\/([0-9a-f]+))?\/?$/i;
+
+/** The Vimeo video a link points at, if it is one; see {@link getYouTubeEmbed}. */
+export function getVimeoEmbed(url?: string): VimeoEmbed | undefined {
+  const parsed = parseHttpUrl(url);
+  if (!parsed || !VIMEO_HOSTS.has(parsed.hostname.toLowerCase())) return undefined;
+  const match = VIMEO_PATH.exec(parsed.pathname);
+  if (!match) return undefined;
+
+  const hash = match[2] ?? parsed.searchParams.get("h") ?? undefined;
+  const start = parseStart(new URLSearchParams(parsed.hash.slice(1)).get("t"));
+  return {
+    id: match[1],
+    ...(hash && /^[0-9a-f]+$/i.test(hash) ? { hash } : {}),
+    ...(start ? { start } : {}),
+  };
+}
+
+export function vimeoEmbedSrc(embed: VimeoEmbed, options: { autoplay?: boolean } = {}): string {
+  // `dnt` keeps Vimeo from tracking the reader, as YouTube's no-cookie host does.
+  const params = new URLSearchParams({ dnt: "1" });
+  if (embed.hash) params.set("h", embed.hash);
+  if (options.autoplay) params.set("autoplay", "1");
+  const start = embed.start ? `#t=${embed.start}s` : "";
+  return `https://player.vimeo.com/video/${embed.id}?${params}${start}`;
+}
+
+export type RedgifsEmbed = { id: string };
+
+const REDGIFS_HOSTS = new Set(["redgifs.com", "www.redgifs.com", "v3.redgifs.com"]);
+
+/** The Redgifs clip a link points at, if it is one; see {@link getYouTubeEmbed}. */
+export function getRedgifsEmbed(url?: string): RedgifsEmbed | undefined {
+  const parsed = parseHttpUrl(url);
+  if (!parsed || !REDGIFS_HOSTS.has(parsed.hostname.toLowerCase())) return undefined;
+  // The id can be followed by a title: /watch/<id>-some-words.
+  const id = /^\/(?:watch|ifr)\/([a-z0-9]+)(?:-[^/]*)?\/?$/i.exec(parsed.pathname)?.[1];
+  return id ? { id: id.toLowerCase() } : undefined;
+}
+
+/** Takes no options: the player always starts itself. */
+export function redgifsEmbedSrc(embed: RedgifsEmbed): string {
+  return `https://www.redgifs.com/ifr/${embed.id}`;
+}
+
 /** A video from another site that plays in an iframe of that site's player. */
 export type VideoEmbed =
   | ({ provider: "youtube" } & YouTubeEmbed)
-  | ({ provider: "streamable" } & StreamableEmbed);
+  | ({ provider: "streamable" } & StreamableEmbed)
+  | ({ provider: "twitch" } & TwitchEmbed)
+  | ({ provider: "vimeo" } & VimeoEmbed)
+  | ({ provider: "redgifs" } & RedgifsEmbed);
 
 export function getVideoEmbed(url?: string): VideoEmbed | undefined {
   const youTube = getYouTubeEmbed(url);
   if (youTube) return { provider: "youtube", ...youTube };
   const streamable = getStreamableEmbed(url);
   if (streamable) return { provider: "streamable", ...streamable };
+  const twitch = canEmbedTwitch() ? getTwitchEmbed(url) : undefined;
+  if (twitch) return { provider: "twitch", ...twitch };
+  const vimeo = getVimeoEmbed(url);
+  if (vimeo) return { provider: "vimeo", ...vimeo };
+  const redgifs = getRedgifsEmbed(url);
+  if (redgifs) return { provider: "redgifs", ...redgifs };
   return undefined;
 }
 
 export function videoEmbedSrc(embed: VideoEmbed, options: { autoplay?: boolean } = {}): string {
-  return embed.provider === "youtube"
-    ? youTubeEmbedSrc(embed, options)
-    : streamableEmbedSrc(embed, options);
+  switch (embed.provider) {
+    case "youtube":
+      return youTubeEmbedSrc(embed, options);
+    case "streamable":
+      return streamableEmbedSrc(embed, options);
+    case "twitch":
+      return twitchEmbedSrc(embed, options);
+    case "vimeo":
+      return vimeoEmbedSrc(embed, options);
+    case "redgifs":
+      return redgifsEmbedSrc(embed);
+  }
 }
 
-export function videoEmbedThumbnail(embed: VideoEmbed): string {
-  return embed.provider === "youtube" ? youTubeThumbnail(embed.id) : streamableThumbnail(embed.id);
+/** Undefined for the sites whose preview can't be worked out from the link. */
+export function videoEmbedThumbnail(embed: VideoEmbed): string | undefined {
+  switch (embed.provider) {
+    case "youtube":
+      return youTubeThumbnail(embed.id);
+    case "streamable":
+      return streamableThumbnail(embed.id);
+    default:
+      return undefined;
+  }
 }
