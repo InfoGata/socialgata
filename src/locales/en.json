@@ -134,7 +134,10 @@
   },
   "analytics": {
     "title": "Analytics",
-    "description": "Anonymous, cookieless usage data that helps us see which parts of the app get used and what breaks. No account, no profile, and nothing that identifies you.",
+    "prompt": "Share anonymous usage data?",
+    "accept": "Share",
+    "decline": "Don't share",
+    "description": "Anonymous, cookieless usage and error data that helps us see which parts of the app get used and what breaks. No account, no profile, and nothing that identifies you.",
     "enabled": "Enabled",
     "disabled": "Disabled",
     "doNotTrackTitle": "Turned off by your browser",

@@ -3,12 +3,12 @@ import { ChartNoAxesColumn } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { useAppDispatch, useAppSelector } from "@/store/hooks";
-import { setAnalyticsEnabled } from "@/store/reducers/uiSlice";
+import { setShareAnalytics } from "@/store/reducers/uiSlice";
 import { analyticsConfigured, doNotTrackEnabled } from "@/lib/analytics";
 
 const AnalyticsSettings: React.FC = () => {
   const dispatch = useAppDispatch();
-  const analyticsEnabled = useAppSelector((state) => state.ui.analyticsEnabled);
+  const shareAnalytics = useAppSelector((state) => state.ui.shareAnalytics);
   const { t } = useTranslation("analytics");
 
   // Nothing to offer a switch for in a build with no key.
@@ -39,13 +39,13 @@ const AnalyticsSettings: React.FC = () => {
           </Link>
         </div>
         <Button
-          variant={analyticsEnabled && !doNotTrack ? "default" : "outline"}
+          variant={shareAnalytics && !doNotTrack ? "default" : "outline"}
           size="sm"
           // Left interactive under Do Not Track so the choice is still
           // recorded, but the label tells the truth about what's happening.
-          onClick={() => dispatch(setAnalyticsEnabled(!analyticsEnabled))}
+          onClick={() => dispatch(setShareAnalytics(!shareAnalytics))}
         >
-          {analyticsEnabled && !doNotTrack ? t("enabled") : t("disabled")}
+          {shareAnalytics && !doNotTrack ? t("enabled") : t("disabled")}
         </Button>
       </div>
     </div>

@@ -15,6 +15,7 @@ export const uiPersistWhitelist = [
   "cloudSync",
   "disableAutoUpdatePlugins",
   "nsfwDisplay",
+  "shareAnalytics",
   "analyticsEnabled",
 ] as const;
 

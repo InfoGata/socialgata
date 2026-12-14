@@ -1,3 +1,4 @@
+import AnalyticsPrompt from "@/components/AnalyticsPrompt";
 import { PluginFrameContainer } from "@/contexts/PluginsContext";
 import NavigationMenu from "@/layouts/NavigationMenu";
 import { TopBar } from "@/layouts/TopBar";
@@ -21,6 +22,7 @@ export const Root: React.FC = () => {
             which a phone screen has less to spare. `min-w-0` keeps a wide child
             from stretching the flex row into a sideways scroll. */}
         <main className="grow min-w-0 p-1 pt-[calc(3.5rem+env(safe-area-inset-top))] sm:pt-[calc(4rem+env(safe-area-inset-top))]">
+          <AnalyticsPrompt />
           <Outlet />
         </main>
       </div>

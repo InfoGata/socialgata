@@ -4,8 +4,8 @@ import { useAppSelector } from "@/store/hooks";
 import { analyticsConfigured, doNotTrackEnabled, shouldCapture } from "@/lib/analytics";
 
 /**
- * Starts PostHog when, and only when, the reader's analytics preference allows
- * it, and stops sending the moment it doesn't.
+ * Starts PostHog when, and only when, the reader has opted in to analytics, and
+ * stops sending the moment they opt out.
  *
  * PostHog's own opt_in_capturing/opt_out_capturing and respect_dnt can't be
  * used for this: with cookieless_mode "always" the SDK ignores all three
@@ -13,8 +13,8 @@ import { analyticsConfigured, doNotTrackEnabled, shouldCapture } from "@/lib/ana
  * ignored', and is_capturing() is hard-wired to true). So the choice is
  * enforced here instead, in two places:
  *
- * - A reader who has turned analytics off, or whose browser sends Do Not
- *   Track, never has PostHog initialised, so it makes no requests at all.
+ * - A reader who hasn't opted in, or whose browser sends Do Not Track, never
+ *   has PostHog initialised, so it makes no requests at all.
  * - Turning it off after PostHog has started can't un-initialise it, so every
  *   event also passes through before_send, which drops it unless capturing is
  *   still allowed at that moment. Exceptions and pageviews go through the same
@@ -25,8 +25,8 @@ import { analyticsConfigured, doNotTrackEnabled, shouldCapture } from "@/lib/ana
  * default.
  */
 const Analytics: React.FC = () => {
-  const analyticsEnabled = useAppSelector((state) => state.ui.analyticsEnabled);
-  const allowed = shouldCapture(analyticsEnabled, doNotTrackEnabled());
+  const shareAnalytics = useAppSelector((state) => state.ui.shareAnalytics);
+  const allowed = shouldCapture(shareAnalytics, doNotTrackEnabled());
 
   // Read by before_send, which PostHog calls outside React. Kept current from an
   // effect, which runs before the init effect below on the render it starts in.

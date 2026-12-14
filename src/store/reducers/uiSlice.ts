@@ -22,7 +22,14 @@ export interface UiState {
   cloudSync: CloudSyncSettings;
   disableAutoUpdatePlugins: boolean;
   nsfwDisplay: NsfwDisplay;
-  analyticsEnabled: boolean;
+  /** Analytics is opt-in: undefined means never asked. See lib/analytics. */
+  shareAnalytics?: boolean;
+  /**
+   * No longer written. It used to default to true and was persisted for
+   * everyone, so a stored true was never a "yes"; a stored false is a "no" that
+   * shouldn't be asked again.
+   */
+  analyticsEnabled?: boolean;
 }
 
 export const initialState: UiState = {
@@ -34,9 +41,9 @@ export const initialState: UiState = {
   },
   disableAutoUpdatePlugins: false,
   nsfwDisplay: "warn",
-  // On by default, but Do Not Track overrides it and no key at all means there
-  // is nothing to enable; see lib/analytics.
-  analyticsEnabled: true,
+  // Spelled out so the persist whitelist can be checked against these keys.
+  shareAnalytics: undefined,
+  analyticsEnabled: undefined,
 }
 
 export const uiSlice = createSlice({
@@ -68,8 +75,8 @@ export const uiSlice = createSlice({
     setNsfwDisplay: (state, action: PayloadAction<NsfwDisplay>) => {
       state.nsfwDisplay = action.payload;
     },
-    setAnalyticsEnabled: (state, action: PayloadAction<boolean>) => {
-      state.analyticsEnabled = action.payload;
+    setShareAnalytics: (state, action: PayloadAction<boolean>) => {
+      state.shareAnalytics = action.payload;
     }
   }
 })
@@ -83,6 +90,6 @@ export const {
   disconnectCloudSync,
   setDisableAutoUpdatePlugins,
   setNsfwDisplay,
-  setAnalyticsEnabled
+  setShareAnalytics
 } = uiSlice.actions;
 export default uiSlice.reducer;

@@ -23,16 +23,28 @@ export const doNotTrackEnabled = (): boolean => {
 };
 
 /**
- * What the app asks PostHog to do: the reader's choice, with Do Not Track able
- * to veto it but never to enable it.
+ * Analytics is opt-in: only an explicit yes captures anything, and Do Not
+ * Track can veto that yes. Never having answered is a no.
  *
  * Deliberately says nothing about whether a key is configured. That guarantee
  * is structural -- the Analytics component never initialises PostHog without
- * one, so there is no client to capture through -- and folding it in here made
- * this function depend on the ambient build environment, which meant it
- * answered differently on a machine with a .env than on one without.
+ * one, so there is no client to capture through -- and folding it in here would
+ * make this answer differently on a machine with a .env than on CI.
  */
 export const shouldCapture = (
-  analyticsEnabled: boolean,
+  shareAnalytics: boolean | undefined,
   doNotTrack: boolean
-): boolean => analyticsEnabled && !doNotTrack;
+): boolean => shareAnalytics === true && !doNotTrack;
+
+/**
+ * Whether to ask. Only someone who has never answered is asked, which leaves
+ * out anyone who turned analytics off back when it was on by default, and
+ * anyone whose browser has already answered for them.
+ */
+export const shouldAskForAnalytics = (
+  ui: { shareAnalytics?: boolean; analyticsEnabled?: boolean },
+  doNotTrack: boolean
+): boolean =>
+  ui.shareAnalytics === undefined &&
+  ui.analyticsEnabled !== false &&
+  !doNotTrack;
