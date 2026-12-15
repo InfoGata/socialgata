@@ -16,6 +16,7 @@ export const uiPersistWhitelist = [
   "disableAutoUpdatePlugins",
   "nsfwDisplay",
   "shareAnalytics",
+  "otaUpdates",
   "analyticsEnabled",
 ] as const;
 

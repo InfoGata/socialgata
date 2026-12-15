@@ -143,5 +143,11 @@
     "doNotTrackTitle": "Turned off by your browser",
     "doNotTrackDescription": "Your browser sends Do Not Track, so nothing is collected regardless of this setting.",
     "privacyLink": "Read what's collected"
+  },
+  "otaUpdates": {
+    "title": "Updates from GitHub",
+    "description": "Checks SocialGata's GitHub releases each time the app starts and installs new versions on its own. These updates are signed by SocialGata, but they skip the checks made by the store you installed from, such as F-Droid. Turn this off to go back to the installed version the next time the app starts.",
+    "enabled": "Enabled",
+    "disabled": "Disabled"
   }
 }

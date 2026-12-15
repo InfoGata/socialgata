@@ -3,6 +3,7 @@ import CloudSyncSettings from '@/components/Settings/CloudSyncSettings'
 import PluginSettings from '@/components/Settings/PluginSettings'
 import NsfwSettings from '@/components/Settings/NsfwSettings'
 import AnalyticsSettings from '@/components/Settings/AnalyticsSettings'
+import OtaUpdatesSettings from '@/components/Settings/OtaUpdatesSettings'
 import { createFileRoute } from '@tanstack/react-router'
 
 const Settings: React.FC  = () => {
@@ -13,6 +14,7 @@ const Settings: React.FC  = () => {
       <PluginSettings />
       <CloudSyncSettings />
       <AnalyticsSettings />
+      <OtaUpdatesSettings />
     </div>
   )
 }

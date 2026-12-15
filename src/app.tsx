@@ -28,12 +28,12 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     {/* Outermost on purpose: everything below can throw during first render,
         and the router's own error component only covers routes. */}
     <AppErrorBoundary>
-      <OtaUpdates />
       <Provider store={store}>
         <PersistGate loading={null} persistor={persistor}>
         {/* Inside PersistGate so it acts on the remembered choice rather than
             the default. */}
         <Analytics />
+        <OtaUpdates />
         <ThemeProvider defaultTheme="system">
           {/* Above PluginsProvider on purpose: sonner only shows toasts raised
               after the Toaster mounts, and plugin loading can raise one before

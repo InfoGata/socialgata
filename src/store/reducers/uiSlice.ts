@@ -25,6 +25,11 @@ export interface UiState {
   /** Analytics is opt-in: undefined means never asked. See lib/analytics. */
   shareAnalytics?: boolean;
   /**
+   * Over-the-air updates from GitHub in the native app. Opt-in: they bypass the
+   * store the app came from. See lib/ota-update.
+   */
+  otaUpdates?: boolean;
+  /**
    * No longer written. It used to default to true and was persisted for
    * everyone, so a stored true was never a "yes"; a stored false is a "no" that
    * shouldn't be asked again.
@@ -43,6 +48,7 @@ export const initialState: UiState = {
   nsfwDisplay: "warn",
   // Spelled out so the persist whitelist can be checked against these keys.
   shareAnalytics: undefined,
+  otaUpdates: undefined,
   analyticsEnabled: undefined,
 }
 
@@ -77,6 +83,9 @@ export const uiSlice = createSlice({
     },
     setShareAnalytics: (state, action: PayloadAction<boolean>) => {
       state.shareAnalytics = action.payload;
+    },
+    setOtaUpdates: (state, action: PayloadAction<boolean>) => {
+      state.otaUpdates = action.payload;
     }
   }
 })
@@ -90,6 +99,7 @@ export const {
   disconnectCloudSync,
   setDisableAutoUpdatePlugins,
   setNsfwDisplay,
-  setShareAnalytics
+  setShareAnalytics,
+  setOtaUpdates
 } = uiSlice.actions;
 export default uiSlice.reducer;
