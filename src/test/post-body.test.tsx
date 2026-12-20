@@ -61,6 +61,18 @@ describe("PostBody", () => {
     );
   });
 
+  it("routes an anchored bluesky mention internally", async () => {
+    renderWithProviders(
+      <PostBody
+        body='<a class="mention" href="https://bsky.app/profile/did:plc:abc">@a.bsky.social</a>'
+        pluginId={PLUGIN_ID}
+      />,
+    );
+    expect((await anchor("@a.bsky.social")).getAttribute("href")).toBe(
+      `/plugins/${PLUGIN_ID}/user/did%3Aplc%3Aabc`,
+    );
+  });
+
   it("links hashtags to the trending route", async () => {
     renderWithProviders(<PostBody body="look #Space" pluginId={PLUGIN_ID} />);
     expect((await anchor("#Space")).getAttribute("href")).toBe(

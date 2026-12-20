@@ -40,6 +40,13 @@ export const acctFromMentionHref = (href: string): string | undefined => {
   }
 };
 
+/**
+ * The handle or did a Bluesky profile url names. Only the plugin that emitted
+ * the mention is asked for it, so it has no host to add the way an acct does.
+ */
+export const actorFromBlueskyHref = (href: string): string | undefined =>
+  /^https:\/\/bsky\.app\/profile\/([^/?#]+)\/?$/.exec(href)?.[1];
+
 /** Flattens body HTML to plain text, for attributes like `alt` that can't hold markup. */
 export const htmlToText = (html: string): string =>
   DOMPurify.sanitize(html, { ALLOWED_TAGS: [], ALLOWED_ATTR: [] });
@@ -66,10 +73,10 @@ export const createPostBodyParseOptions = (
       const href = attribs.href || "";
       const children = () => domToReact(domNode.children as DOMNode[], options);
 
-      // Mentions the plugin already anchored (Mastodon) are skipped by linkify,
+      // Mentions the plugin already anchored (Mastodon, Bluesky) are skipped by linkify,
       // so resolve them here from the href rather than the visible text.
       if (isMentionAnchor(attribs) && !href.startsWith(INTERNAL_PREFIX)) {
-        const acct = acctFromMentionHref(href);
+        const acct = acctFromMentionHref(href) ?? actorFromBlueskyHref(href);
         if (acct) {
           return (
             <Link

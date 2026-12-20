@@ -364,6 +364,35 @@ const Comment = (props: Props) => {
           <div className="md-body text-sm text-foreground wrap-break-word">
             {parsedBody}
           </div>
+          {/* Microblog replies are posts in their own right and can carry
+              media. A bare link isn't shown: the body already has it. */}
+          {platformType === "microblog" &&
+            !!(comment.images?.length || comment.videoSources?.length) && (
+            <div className="my-2 max-w-md">
+              {expand ? (
+                <ExpandedMedia
+                  url={comment.url ?? ""}
+                  isVideo={comment.isVideo}
+                  videoSources={comment.videoSources}
+                  images={comment.images}
+                  thumbnailUrl={comment.thumbnailUrl}
+                  alt="Reply media"
+                  className="rounded-md max-w-full max-h-[70vh]"
+                  toggleExpand={toggleExpand}
+                />
+              ) : (
+                <div className="h-40 w-40 overflow-hidden rounded-md border">
+                  <ImageThumbnail
+                    url={comment.url}
+                    thumbnailUrl={comment.thumbnailUrl}
+                    isVideo={comment.isVideo}
+                    imageCount={comment.images?.length}
+                    toggleExpand={toggleExpand}
+                  />
+                </div>
+              )}
+            </div>
+          )}
           <div className="flex items-center gap-0.5 sm:gap-2 -ml-1.5 sm:ml-0 mt-0.5">
             {favoritePluginId && comment.apiId && (
               <FavoriteButton

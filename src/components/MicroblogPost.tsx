@@ -13,6 +13,18 @@ import { htmlToText } from "@/lib/post-body-links";
 import { FavoriteButton } from "./FavoriteButton";
 import { getVideoEmbed } from "@/lib/embeds";
 
+const imageRegex = /(https?:\/\/.*\.(?:png|jpg|jpeg|gif|bmp|webp|svg|ico|tiff|tif|raw|heic|heif|avif))/i;
+
+/**
+ * Whether there is something to show in place. A link card also has a `url` and
+ * a thumbnail, but its url is a web page, which would render as a broken image.
+ */
+const hasExpandableMedia = (post: Post) =>
+  !!post.videoSources?.length ||
+  !!post.images?.length ||
+  !!getVideoEmbed(post.url) ||
+  (!!post.url && (!!post.isVideo || imageRegex.test(post.url)));
+
 type Props = {
   post: Post;
   instanceId?: string;
@@ -25,6 +37,10 @@ const QuotedPost: React.FC<{ post: Post; pluginId: string }> = ({
   post,
   pluginId,
 }) => {
+  const [expand, setExpand] = React.useState(false);
+  const toggleExpand = () => setExpand(!expand);
+  const canExpand = hasExpandableMedia(post);
+
   return (
     <div className="mt-2 mb-2 rounded-xl border bg-muted/30 hover:bg-muted/50 transition-colors overflow-hidden">
       <div className="p-3">
@@ -77,11 +93,29 @@ const QuotedPost: React.FC<{ post: Post; pluginId: string }> = ({
       </div>
 
       {/* Media */}
-      {post.thumbnailUrl && (
+      {post.thumbnailUrl && !expand && (
         <div className="border-t">
           <ImageThumbnail
             url={post.url}
             thumbnailUrl={post.thumbnailUrl}
+            isVideo={post.isVideo}
+            imageCount={post.images?.length}
+            toggleExpand={canExpand ? toggleExpand : undefined}
+          />
+        </div>
+      )}
+      {expand && canExpand && (
+        <div className="border-t">
+          <ExpandedMedia
+            url={post.url ?? ""}
+            isVideo={post.isVideo}
+            videoSources={post.videoSources}
+            images={post.images}
+            thumbnailUrl={post.thumbnailUrl}
+            alt={post.body ? htmlToText(post.body) : "Quoted post media"}
+            className="max-w-full max-h-[70vh]"
+            toggleExpand={toggleExpand}
+            autoPlay
           />
         </div>
       )}
@@ -101,10 +135,9 @@ const MicroblogPost: React.FC<Props> = ({ post, instanceId, showFullPost = false
     setExpand(!expand);
   };
   const numberFormatter = Intl.NumberFormat("en", { notation: "compact" });
-  // A gallery or a player shows the picture itself, so the preview above it
-  // would be the same thing twice.
-  const isGalleryExpanded =
-    expand && (!!post.images?.length || !!getVideoEmbed(post.url));
+  // Expanded media shows the picture itself, so the preview above it would be
+  // the same thing twice.
+  const isMediaExpanded = expand && hasExpandableMedia(post);
 
   return (
     <div className="group relative bg-card rounded-lg border hover:border-primary/50 transition-all duration-200">
@@ -171,9 +204,20 @@ const MicroblogPost: React.FC<Props> = ({ post, instanceId, showFullPost = false
               />
             )}
 
-            {/* Image/Media — the gallery shows every image itself, so the
-                single-image preview above it would just be image 1 twice. */}
-            {(post.thumbnailUrl || post.url) && !isGalleryExpanded && (
+            {/* Image/Media. A link with no preview picture has nothing to show
+                here but a huge icon, so it gets a plain link instead. */}
+            {!post.thumbnailUrl && post.url && !hasExpandableMedia(post) && (
+              <a
+                href={post.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mb-2 flex items-center gap-1 text-sm text-primary hover:underline"
+              >
+                <ExternalLinkIcon className="h-4 w-4 shrink-0" />
+                <span className="truncate">{post.url}</span>
+              </a>
+            )}
+            {(post.thumbnailUrl || hasExpandableMedia(post)) && !isMediaExpanded && (
               <div className="mb-2 rounded-xl overflow-hidden border">
                 <ImageThumbnail
                   url={post.url}
@@ -186,8 +230,7 @@ const MicroblogPost: React.FC<Props> = ({ post, instanceId, showFullPost = false
             )}
 
             {/* Expanded Media */}
-            {expand &&
-              (post.url || post.videoSources?.length || post.images?.length) && (
+            {isMediaExpanded && (
               <ExpandedMedia
                 url={post.url ?? ""}
                 isVideo={post.isVideo}

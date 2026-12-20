@@ -95,7 +95,9 @@ const ImageThumbnail: React.FC<ImageThumbnailProps> = (props) => {
     );
   }
 
-  if (isImageUrl(url)) {
+  // Attached images are always expandable, whatever their url looks like: some
+  // CDNs (Bluesky's) serve images from urls without a file extension.
+  if (isImageUrl(url) || (imageCount && thumbnailUrl && toggleExpand)) {
     return (
       <button onClick={toggleExpand} className="cursor-pointer block w-full h-full">
         <img
